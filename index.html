@@ -96,6 +96,16 @@ input:focus, textarea:focus { border-color: var(--muted); }
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
 .brand { font-family: var(--display); font-weight: 700; font-size: 1.25rem; background: none; border: 0; padding: 4px 0; cursor: pointer; letter-spacing: -.01em; }
 .status { font-size: .8rem; color: var(--muted); min-height: 1.2em; margin-bottom: 12px; }
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.topbar-in { max-width: 760px; min-height: 56px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-name { font-family: var(--display); font-weight: 700; font-size: 1.25rem; letter-spacing: -.01em; -webkit-user-select: none; user-select: none; }
+body.has-topbar { padding-top: calc(68px + env(safe-area-inset-top, 0px)); }
+.version { margin-top: 32px; text-align: center; font-size: .75rem; color: var(--muted); }
 .stack { display: flex; flex-direction: column; gap: 22px; }
 .sub { color: var(--muted); max-width: 56ch; margin-top: 6px; }
 
@@ -176,7 +186,6 @@ input.title-input {
 .bsec { display: flex; flex-direction: column; gap: 6px; }
 .bhead { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px; }
 input.box-title { font-family: var(--display); font-weight: 600; font-size: 1.1rem; background: none; border: 0; border-radius: 8px; padding: 4px 8px; min-height: 44px; width: 100%; min-width: 0; }
-.loose-head { font-family: var(--display); font-size: 1.1rem; font-weight: 600; color: var(--muted); padding: 10px 8px 4px; }
 .btn.full { width: 100%; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -184,6 +193,7 @@ details.panel > summary { cursor: pointer; font-weight: 600; }
 details.panel[open] > summary { margin-bottom: 4px; }
 .two { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .note { font-size: .88rem; color: var(--muted); }
+.bsec .note { text-align: center; }
 
 .clist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .crow { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px; min-width: 0; }
@@ -277,7 +287,7 @@ details.panel[open] > summary { margin-bottom: 4px; }
   var session = null;
   var editing = 0;
   var openBoxes = new Set();
-  var main, statusSave, statusStore, loadNoteEl;
+  var main, topbar, versionEl, statusSave, statusStore, loadNoteEl;
 
   /* ---------- helpers ---------- */
   function el(tag, props) {
@@ -432,13 +442,21 @@ details.panel[open] > summary { margin-bottom: 4px; }
     statusSave = el('p', { class: 'status', role: 'status' });
     statusStore = el('span');
     main = el('main');
-    app.replaceChildren(statusSave, main);
+    var gear = el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Settings', title: 'Settings', onclick: function () { toast('Settings are coming soon.'); } });
+    var cog = icon(['M10.03 4.66L10.44 2.12L13.56 2.12L13.97 4.66L15.80 5.42L17.88 3.91L20.09 6.12L18.58 8.20L19.34 10.03L21.88 10.44L21.88 13.56L19.34 13.97L18.58 15.80L20.09 17.88L17.88 20.09L15.80 18.58L13.97 19.34L13.56 21.88L10.44 21.88L10.03 19.34L8.20 18.58L6.12 20.09L3.91 17.88L5.42 15.80L4.66 13.97L2.12 13.56L2.12 10.44L4.66 10.03L5.42 8.20L3.91 6.12L6.12 3.91L8.20 5.42ZM12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z'], 24);
+    cog.setAttribute('fill', 'currentColor'); cog.setAttribute('fill-rule', 'evenodd'); cog.setAttribute('stroke', 'none');
+    gear.append(cog);
+    topbar = el('header', { class: 'topbar' }, el('div', { class: 'topbar-in' }, el('span', { class: 'topbar-name', text: 'Cardbox' }), gear));
+    versionEl = el('footer', { class: 'version', text: 'Version 1.1' });
+    app.replaceChildren(topbar, statusSave, main, versionEl);
   }
   function go(v) {
     if (session && v.name !== 'study') session = null;
     flushAll();
     view = v; editing = 0; currentUpdate = null;
     main.replaceChildren();
+    topbar.hidden = versionEl.hidden = v.name === 'study';
+    document.body.classList.toggle('has-topbar', !topbar.hidden);
     if (!loaded) {
       loadNoteEl = el('p', { class: 'note' });
       main.append(el('div', { class: 'stack' }, el('h1', { text: 'Loading your decks' }), loadNoteEl));
@@ -481,6 +499,16 @@ details.panel[open] > summary { margin-bottom: 4px; }
     nameIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitDeck(); } });
     var form = el('div', { class: 'create' }, nameIn,
       el('button', { class: 'btn primary', type: 'button', text: 'Create deck', onclick: submitDeck }));
+    var fileIn = el('input', { type: 'file', accept: '.csv,text/csv,text/comma-separated-values,application/vnd.ms-excel', hidden: true, 'data-nofs': true,
+      onchange: function () {
+        var f = fileIn.files && fileIn.files[0]; if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () { importDeck(f.name, String(reader.result)); };
+        reader.onerror = function () { toast('Could not read that file.'); };
+        reader.readAsText(f);
+        fileIn.value = '';
+      } });
+    form.append(el('button', { class: 'btn', type: 'button', text: 'Import CSV', 'data-nofs': true, onclick: function () { fileIn.click(); } }), fileIn);
     var list = el('div', { class: 'decks' });
     var empty = el('div', { class: 'empty' },
       el('h2', { text: 'No decks yet' }));
@@ -542,6 +570,73 @@ details.panel[open] > summary { margin-bottom: 4px; }
     return el('article', { class: 'tile', onclick: open }, name, edit, del);
   }
 
+  /* ---------- CSV ---------- */
+  function toCSV(d) {
+    function cell(x) { return /[",;\t\r\n]|^\s|\s$/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+    var rows = [['#cardbox', d.name, d.created ? new Date(d.created).toISOString() : ''], ['Front', 'Back', 'Box', 'Box number']];
+    d.boxes.forEach(function (b, n) {
+      var inBox = d.cards.filter(function (c) { return c.box === b.id; });
+      if (!inBox.length) rows.push(['', '', b.name, String(n + 1)]);
+      inBox.forEach(function (c) { rows.push([c.q, c.a, b.name, String(n + 1)]); });
+    });
+    d.cards.forEach(function (c) {
+      if (!d.boxes.some(function (b) { return b.id === c.box; })) rows.push([c.q, c.a, '', '']);
+    });
+    return rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+  }
+  function parseCSV(text) {
+    text = text.replace(/^\uFEFF/, '');
+    var head = text.split(/\r?\n/)[0];
+    var sep = /^#cardbox[,;\t]/.test(head) ? head.charAt(8) : head.indexOf(',') >= 0 ? ',' : head.indexOf(';') >= 0 ? ';' : head.indexOf('\t') >= 0 ? '\t' : ',';
+    var rows = [], row = [], cur = '', quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (quoted) {
+        if (ch !== '"') cur += ch;
+        else if (text[i + 1] === '"') { cur += '"'; i++; }
+        else quoted = false;
+      } else if (ch === '"' && cur === '') quoted = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(cur); rows.push(row); row = []; cur = '';
+      } else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+  }
+  function exportDeck(id) {
+    var d = decks.get(id); if (!d) return;
+    if (!d.cards.length) { toast('This deck has no cards.'); return; }
+    var url = URL.createObjectURL(new Blob(['\uFEFF' + toCSV(d)], { type: 'text/csv;charset=utf-8' }));
+    var link = el('a', { href: url, download: (d.name.replace(/[\\\/:*?"<>|]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0); }).trim() || 'deck') + '.csv', 'data-nofs': true });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+  function importDeck(filename, text) {
+    var rows = parseCSV(text), meta = null;
+    if (rows.length && rows[0][0] === '#cardbox') meta = rows.shift();
+    if (rows.length && /^front$/i.test((rows[0][0] || '').trim()) && /^back$/i.test((rows[0][1] || '').trim())) rows.shift();
+    var name = (meta && meta[1]) || filename.replace(/\.[^.]*$/, '').trim();
+    var created = (meta && Date.parse(meta[2])) || Date.now();
+    var d = { id: 'd' + rid(), name: name.slice(0, 80) || 'Imported deck', created: created, updated: Date.now(), boxes: [], cards: [] };
+    var ids = new Map(), skipped = 0;
+    rows.forEach(function (r) {
+      var q = (r[0] || '').trim().slice(0, 1000), a = (r[1] || '').trim().slice(0, 1000), n = (r[2] || '').trim().slice(0, 80), box = '';
+      var key = (r[3] || '').trim() || 'name:' + n; // the box number keeps same-named boxes apart
+      if (n) {
+        if (!ids.has(key)) { var b = { id: 'b' + rid(), name: n }; ids.set(key, b.id); d.boxes.push(b); }
+        box = ids.get(key);
+      }
+      if (q && a) d.cards.push({ id: 'c' + rid(), q: q, a: a, box: box });
+      else if (q || a) skipped++;
+    });
+    if (!d.cards.length) { toast('No cards found. The file needs a front and a back column.'); return; }
+    if (!fits(d)) { toast('That file is too big for one deck. Split it into smaller files.'); return; }
+    decks.set(d.id, d); touch(d); refresh();
+    toast('Imported ' + plural(d.cards.length, 'card') + (skipped ? ', skipped ' + plural(skipped, 'row') : '') + '.');
+  }
+
   /* ---------- deck page ---------- */
   function parseBulk(text) {
     var out = [], skipped = 0;
@@ -560,7 +655,6 @@ details.panel[open] > summary { margin-bottom: 4px; }
   function deckView(v) {
     var id = v.id;
     var deck = decks.get(id);
-    var order = deck ? shuffle(deck.cards.map(function (c) { return c.id; })) : [];
     if (!deck) { setTimeout(function () { go({ name: 'home' }); }, 0); return el('div'); }
 
     var titleIn = el('input', { class: 'title-input', id: 'deck-name', type: 'text', maxlength: '80', 'aria-label': 'Deck name', value: deck.name,
@@ -631,16 +725,12 @@ details.panel[open] > summary { margin-bottom: 4px; }
       addSelWrap.replaceChildren.apply(addSelWrap, addSel ? [addSel] : []);
       listHead.hidden = !d.cards.length && !d.boxes.length;
       if (editing) return;
-      var rank = {}; order.forEach(function (cid, i) { rank[cid] = i; });
-      var shown = d.cards.slice().sort(function (x, y) {
-        return (x.id in rank ? rank[x.id] : -1) - (y.id in rank ? rank[y.id] : -1);
-      });
+      var shown = d.cards.slice().reverse(); // cards are stored oldest first
       var parts = d.boxes.map(function (b) {
         return boxSection(id, b, shown.filter(function (c) { return c.box === b.id; }));
       });
       var loose = shown.filter(function (c) { return !d.boxes.some(function (b) { return b.id === c.box; }); });
       if (loose.length) {
-        if (d.boxes.length) parts.push(el('h3', { class: 'loose-head', text: 'No box' }));
         parts.push(el('ul', { class: 'clist' }, loose.map(function (c) { return cardRow(id, c.id); })));
       }
       list.replaceChildren.apply(list, parts);
@@ -648,7 +738,8 @@ details.panel[open] > summary { margin-bottom: 4px; }
 
     return el('div', { class: 'stack' },
       el('div', { class: 'deckhead' },
-        el('div', { class: 'titlebar' }, el('span'), titleIn, closeBtn)),
+        el('div', { class: 'titlebar' }, el('span'), titleIn, closeBtn),
+        el('button', { class: 'btn full', type: 'button', text: 'Export deck as CSV', onclick: function () { exportDeck(id); } })),
       addForm, boxForm,
       el('section', { class: 'stack' }, listHead, list));
   }
@@ -783,23 +874,41 @@ details.panel[open] > summary { margin-bottom: 4px; }
   }
 
   /* ---------- study ---------- */
+  function studyQueue(d, cards) {
+    var known = d.boxes.map(function (b) { return b.id; });
+    var groups = known.map(function (id) { return cards.filter(function (c) { return c.box === id; }); });
+    groups.push(cards.filter(function (c) { return known.indexOf(c.box) < 0; }));
+    return [].concat.apply([], groups.map(function (g) { return shuffle(g.map(function (c) { return c.id; })); }));
+  }
+  function clock(ms) {
+    var t = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(sec);
+  }
   function startStudy(deckId, boxId) {
     var d = decks.get(deckId); if (!d) return;
     var cards = boxId ? d.cards.filter(function (c) { return c.box === boxId; }) : d.cards;
     if (!cards.length) { toast(boxId ? 'This box has no cards.' : 'This deck has no cards.'); return; }
-    session = { deckId: deckId, boxId: boxId || '', queue: shuffle(cards.map(function (c) { return c.id; })), total: cards.length, flipped: false, flip: null, answer: null, right: 0, wrong: 0 };
+    session = { deckId: deckId, boxId: boxId || '', queue: studyQueue(d, cards), start: Date.now(), end: 0, total: cards.length, flipped: false, flip: null, answer: null, right: 0, wrong: 0 };
     go({ name: 'study' });
   }
   function studyView() {
     var root = el('div', { class: 'study' });
     var s = session;
+    var timeEl = el('p', { class: 'meta', role: 'timer', 'aria-label': 'Time spent' });
+    function tick() { timeEl.textContent = clock((s.end || Date.now()) - s.start); }
+    var ticking = setInterval(function () {
+      if (session !== s || s.end) { clearInterval(ticking); return; }
+      tick();
+    }, 250);
     function draw() {
       var d = decks.get(s.deckId);
       if (!d) { go({ name: 'home' }); return; }
-      if (!s.queue.length) { root.replaceChildren(summary(d)); return; }
+      if (!s.queue.length) { s.end = s.end || Date.now(); root.replaceChildren(summary(d)); return; }
       var card = d.cards.find(function (c) { return c.id === s.queue[0]; });
       if (!card) { s.queue.shift(); draw(); return; }
       s.flipped = false;
+      tick();
 
       var front = el('div', { class: 'face front' }, el('p', { class: 'txt', text: card.q }));
       var typedEl = el('p', { class: 'typed' });
@@ -835,7 +944,8 @@ details.panel[open] > summary { margin-bottom: 4px; }
           actions.replaceChildren(verdict, next);
         } else {
           next = el('button', { class: 'btn primary show', type: 'button', text: 'Next', onclick: function () { answer(false); } });
-          actions.replaceChildren(verdict, next);
+          var override = el('button', { class: 'btn full', type: 'button', text: 'I was right', onclick: function () { answer(true); } });
+          actions.replaceChildren(verdict, el('div', { class: 'typebox' }, next, override));
         }
         setTimeout(function () { next.focus(); }, 50);
       }
@@ -850,7 +960,7 @@ details.panel[open] > summary { margin-bottom: 4px; }
 
       root.replaceChildren(
         el('div', { class: 'sbar' },
-          el('p', { class: 'meta', text: d.name + (s.boxId ? ' \u00b7 ' + ((d.boxes.find(function (x) { return x.id === s.boxId; }) || {}).name || '') : '') }),
+          timeEl,
           (function () {
             var x = el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'End session', title: 'End session', onclick: function () { go({ name: 'home' }); } });
             x.append(icon(['M6 6l12 12', 'M18 6L6 18'], 22));
@@ -864,7 +974,8 @@ details.panel[open] > summary { margin-bottom: 4px; }
         el('h1', { text: 'Session complete' }),
         el('div', { class: 'nums' },
           el('div', null, el('b', { class: 'ok', text: String(s.right) }), el('small', { text: 'Correct' })),
-          el('div', null, el('b', { class: 'bad', text: String(s.wrong) }), el('small', { text: 'Wrong' }))),
+          el('div', null, el('b', { class: 'bad', text: String(s.wrong) }), el('small', { text: 'Wrong' })),
+          el('div', null, el('b', { text: clock(s.end - s.start) }), el('small', { text: 'Time' }))),
         el('div', { class: 'row' },
           el('button', { class: 'btn primary', type: 'button', text: 'Study again', onclick: function () { startStudy(d.id, s.boxId); } }),
           el('button', { class: 'btn', type: 'button', text: 'Done', onclick: function () { go({ name: 'home' }); } })));
@@ -880,7 +991,8 @@ details.panel[open] > summary { margin-bottom: 4px; }
     var onBtn = t && t.tagName === 'BUTTON';
     if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') && !onBtn && session.flipped && session.answer) { e.preventDefault(); session.answer(session.lastOk); }
   });
-  document.addEventListener('click', function () {
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-nofs]')) return;
     var de = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) return;
     var f = de.requestFullscreen || de.webkitRequestFullscreen;
